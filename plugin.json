@@ -7,28 +7,34 @@
     {
       "id": "how-to",
       "label": "Как включить в «Своём пайплайне»"
+    },
+    {
+      "id": "usage",
+      "label": "Расход озвучки Flux TTS"
     }
   ],
   "api": 1,
   "author": "ahegaocore",
   "category": "assistant",
-  "description": "Распознавание речи для «Своего пайплайна (STT → LLM → TTS)»: Deepgram Nova-3 с принудительным русским языком и словарём командных слов, чтобы «выключи» не превращалось в «виключи». Нужен свой API-ключ Deepgram. Выберите Deepgram на шаге «1. Распознавание (STT)» в профиле ассистента.",
+  "description": "Распознавание и озвучка для «Своего пайплайна (STT → LLM → TTS)» одним ключом Deepgram: Nova-3 с принудительным русским языком и словарём командных слов плюс Flux TTS с русскими голосами (Natalia, Olga, Polina и другие). Нужен свой API-ключ Deepgram. Выберите Deepgram на шагах «1. Распознавание (STT)» и «3. Озвучка (TTS)» в профиле ассистента.",
   "homepage": "https://github.com/ahegaocore/yajarvis-deepgram",
   "icon": "mic",
   "id": "deepgram",
   "kind": "lua",
   "main": "main.lua",
   "min_core": "0.11.0",
-  "name": "Deepgram — распознавание речи",
+  "name": "Deepgram STT-TTS",
   "network_allow": [
     "api.deepgram.com"
   ],
   "permissions": [
     "network",
-    "events"
+    "events",
+    "storage"
   ],
   "provides": [
-    "stt"
+    "stt",
+    "tts"
   ],
   "settings": [
     {
@@ -82,7 +88,39 @@
       "key": "silence_filter",
       "label": "Фильтр тишины",
       "type": "bool"
+    },
+    {
+      "default": "Natalia — женский, чёткий и энергичный (flux-natalia-ru)",
+      "hint": "Русский голос Flux TTS. Голос, выбранный в профиле ассистента на шаге озвучки, важнее этой настройки.",
+      "key": "tts_voice",
+      "label": "Голос озвучки (Flux TTS)",
+      "options": [
+        "Natalia — женский, чёткий и энергичный (flux-natalia-ru)",
+        "Olga — женский, тёплый и вежливый (flux-olga-ru)",
+        "Polina — женский молодой, энергичный (flux-polina-ru)",
+        "Andrei — мужской, спокойный (flux-andrei-ru)",
+        "Kirill — мужской, профессиональный (flux-kirill-ru)",
+        "Maxim — мужской, непринуждённый (flux-maxim-ru)",
+        "Mikhail — мужской, уверенный (flux-mikhail-ru)",
+        "Nikolai — мужской, энергичный (flux-nikolai-ru)",
+        "Vladimir — мужской, надёжный (flux-vladimir-ru)"
+      ],
+      "type": "select"
+    },
+    {
+      "default": "Обычная (1.0)",
+      "hint": "Скорость речи Flux TTS для русских голосов: от 0.85 до 1.15.",
+      "key": "tts_speed",
+      "label": "Скорость озвучки",
+      "options": [
+        "Медленнее (0.85)",
+        "Чуть медленнее (0.95)",
+        "Обычная (1.0)",
+        "Чуть быстрее (1.05)",
+        "Быстрее (1.15)"
+      ],
+      "type": "select"
     }
   ],
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

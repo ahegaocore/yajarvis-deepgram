@@ -1,9 +1,11 @@
--- Deepgram Nova-3: распознавание речи (STT) для «Своего пайплайна» YaJarvis.
+-- Deepgram STT-TTS для «Своего пайплайна» YaJarvis: Nova-3 распознаёт,
+-- Flux TTS озвучивает русскими голосами, ключ один на оба шага.
 -- Язык задаётся принудительно (по умолчанию русский), командные слова
 -- подсказываются модели через keyterm. Аудио уходит в облако Deepgram.
 
 local API = "https://api.deepgram.com/v1/listen"
 local PROJECTS = "https://api.deepgram.com/v1/projects"
+local SPEAK = "https://api.deepgram.com/v2/speak"
 local last_warmup = 0
 
 local function trim(s)
@@ -120,7 +122,7 @@ local function status()
   if api_key() == "" then
     jarvis.status("Нужен API-ключ Deepgram")
   else
-    jarvis.status("Готов: Nova-3, язык " .. language())
+    jarvis.status("Готов: Nova-3 (" .. language() .. ") + Flux TTS")
   end
 end
 
@@ -138,12 +140,74 @@ local function check_key()
     return { message = "Deepgram недоступен: " .. tostring(res) }
   end
   if res.status == 200 then
-    return { message = "Ключ работает. Выберите Deepgram на шаге «1. Распознавание (STT)» в «Своём пайплайне» профиля ассистента." }
+    return { message = "Ключ работает. Выберите Deepgram на шагах «1. Распознавание (STT)» и «3. Озвучка (TTS)» в «Своём пайплайне» профиля ассистента." }
   end
   if res.status == 401 or res.status == 403 then
     return { message = "Deepgram отклонил ключ (HTTP " .. res.status .. "). Проверьте ключ в console.deepgram.com." }
   end
   return { message = "Deepgram ответил HTTP " .. tostring(res.status) .. "." }
+end
+
+
+-- Flux TTS: русские голоса, тот же ключ, что у распознавания.
+local VOICES = {
+  { id = "flux-natalia-ru", name = "Natalia", note = "женский, чёткий и энергичный" },
+  { id = "flux-olga-ru", name = "Olga", note = "женский, тёплый и вежливый" },
+  { id = "flux-polina-ru", name = "Polina", note = "женский молодой, энергичный" },
+  { id = "flux-andrei-ru", name = "Andrei", note = "мужской, спокойный" },
+  { id = "flux-kirill-ru", name = "Kirill", note = "мужской, профессиональный" },
+  { id = "flux-maxim-ru", name = "Maxim", note = "мужской, непринуждённый" },
+  { id = "flux-mikhail-ru", name = "Mikhail", note = "мужской, уверенный" },
+  { id = "flux-nikolai-ru", name = "Nikolai", note = "мужской, энергичный" },
+  { id = "flux-vladimir-ru", name = "Vladimir", note = "мужской, надёжный" },
+}
+
+local function voice_model(raw)
+  raw = trim(raw):lower()
+  for _, v in ipairs(VOICES) do
+    if raw == v.id or raw == v.name:lower() then return v.id end
+  end
+  local found = raw:match("(flux%-[%a%-]+)")
+  if found then return found end
+  return nil
+end
+
+local function char_count(s)
+  local n = 0
+  for i = 1, #s do
+    local b = s:byte(i)
+    if b < 128 or b >= 192 then n = n + 1 end
+  end
+  return n
+end
+
+local function month_key()
+  -- Грубая граница месяца по UTC из миллисекунд: счётчик справочный.
+  local days = math.floor(jarvis.now() / 86400000)
+  return "tts_chars_" .. tostring(math.floor(days / 30))
+end
+
+local function count_chars(n)
+  pcall(function()
+    local total = tonumber(jarvis.store.get("tts_chars_total")) or 0
+    jarvis.store.set("tts_chars_total", total + n)
+    local mk = month_key()
+    local month = tonumber(jarvis.store.get(mk)) or 0
+    jarvis.store.set(mk, month + n)
+  end)
+end
+
+local function usage_message()
+  local total, month = 0, 0
+  pcall(function()
+    total = tonumber(jarvis.store.get("tts_chars_total")) or 0
+    month = tonumber(jarvis.store.get(month_key())) or 0
+  end)
+  local function fmt(n)
+    return tostring(n):reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^%s+", "")
+  end
+  return "Озвучено Flux TTS: за последние ~30 дней " .. fmt(month)
+    .. " знаков, всего " .. fmt(total) .. " знаков. Тариф Deepgram — $45 за миллион знаков, расход идёт из кредита или баланса вашего аккаунта; точный баланс смотрите в console.deepgram.com."
 end
 
 return {
@@ -176,8 +240,11 @@ return {
     if action == "check" then
       return check_key()
     end
+    if action == "usage" then
+      return { message = usage_message() }
+    end
     if action == "how-to" then
-      return { message = "1) Вставьте API-ключ Deepgram выше и сохраните. 2) Нажмите «Проверить ключ Deepgram». 3) Профиль ассистента → вкладка «Модель» → «Свой пайплайн (STT → LLM → TTS)» → шаг «1. Распознавание (STT)» → Deepgram. Поле «Модель (необязательно)» можно оставить пустым: модель и язык задаются в настройках плагина, язык по умолчанию принудительно русский." }
+      return { message = "1) Вставьте API-ключ Deepgram выше и сохраните. 2) Нажмите «Проверить ключ Deepgram». 3) Профиль ассистента → вкладка «Модель» → «Свой пайплайн (STT → LLM → TTS)» → шаг «1. Распознавание (STT)» → Deepgram и шаг «3. Озвучка (TTS)» → Deepgram, голос выберите там же или в настройках плагина. Поле «Модель (необязательно)» можно оставить пустым." }
     end
     return { message = "Неизвестное действие." }
   end,
@@ -233,5 +300,50 @@ return {
     if alt and alt.transcript then text = trim(alt.transcript) end
     jarvis.log("Deepgram: " .. tostring(jarvis.now() - started) .. " мс, текст: " .. text)
     return { text = text }
+  end,
+
+  voices = function()
+    return VOICES
+  end,
+
+  speak = function(req)
+    local key = api_key()
+    if key == "" then
+      error("Deepgram: вставьте API-ключ в настройках плагина")
+    end
+    local text = trim(type(req) == "table" and req.text or "")
+    if text == "" then error("Deepgram TTS: пустой текст") end
+    local model = voice_model(type(req) == "table" and req.voice or "")
+      or voice_model(jarvis.settings.tts_voice)
+      or "flux-natalia-ru"
+    local speed = tostring(jarvis.settings.tts_speed or ""):match("%(([%d%.]+)%)") or "1.0"
+    local url = SPEAK .. "?model=" .. jarvis.urlencode(model)
+      .. "&encoding=linear16&container=none&sample_rate=24000"
+      .. "&speed=" .. speed .. "&mip_opt_out=true"
+    local started = jarvis.now()
+    local ok, res = pcall(jarvis.fetch, url, {
+      method = "POST",
+      timeout_ms = 25000,
+      headers = {
+        ["Authorization"] = "Token " .. key,
+        ["Content-Type"] = "application/json",
+      },
+      body = jarvis.json.encode({ text = text }),
+      response_encoding = "base64",
+    })
+    if not ok then
+      error("Deepgram TTS недоступен: " .. tostring(res))
+    end
+    if not res.ok then
+      if res.status == 401 or res.status == 403 then
+        error("Deepgram отклонил ключ (HTTP " .. res.status .. ")")
+      end
+      error("Deepgram TTS: HTTP " .. tostring(res.status))
+    end
+    local audio = res.body_base64 or ""
+    if audio == "" then error("Deepgram TTS вернул пустой звук") end
+    count_chars(char_count(text))
+    jarvis.log("Deepgram TTS: " .. model .. ", " .. tostring(jarvis.now() - started) .. " мс")
+    return { audio = audio, rate = 24000 }
   end,
 }
