@@ -16,6 +16,10 @@
   "api": 1,
   "author": "ahegaocore",
   "category": "assistant",
+  "types": [
+    "stt",
+    "tts"
+  ],
   "description": "Распознавание и озвучка для «Своего пайплайна (STT → LLM → TTS)» одним ключом Deepgram: Nova-3 с принудительным русским языком и словарём командных слов плюс Flux TTS с русскими голосами (Natalia, Olga, Polina и другие). Нужен свой API-ключ Deepgram. Выберите Deepgram на шагах «1. Распознавание (STT)» и «3. Озвучка (TTS)» в профиле ассистента.",
   "homepage": "https://github.com/ahegaocore/yajarvis-deepgram",
   "icon": "mic",
@@ -122,5 +126,5 @@
       "type": "select"
     }
   ],
-  "version": "1.1.0"
+  "version": "1.1.1"
 }
